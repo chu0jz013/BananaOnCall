@@ -1,8 +1,8 @@
 # BananaOnCall — local development against LocalStack.
 #
 # The whole loop is offline: no AWS account, no paid LocalStack plan, no real
-# Telegram bot. See apps/docs-site/ for the documentation and
-# apps/docs-site/public/design-doc-v0.1.html for the design this implements.
+# Telegram bot. See docs/ for the documentation and
+# docs/archive/design-v0.1.md for the design this implements.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help

@@ -21,7 +21,7 @@ The template describes the API, FIFO queue and dead-letter queue, DynamoDB table
 
 ## GitHub Pages
 
-The repository guides live under `docs/`. The hosted site and interactive demo live in `apps/docs-site/`. From the repository root, run:
+Edit the Markdown under `docs/`. The renderer and interactive demo live in `apps/docs-site/`. From the repository root, run:
 
 ```sh
 cd apps/docs-site

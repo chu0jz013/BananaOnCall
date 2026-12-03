@@ -10,6 +10,7 @@ These records explain choices that shape the current implementation. The origina
 | [ADR-0004](0004-api-gateway-rest-v1.md) | Expose webhooks and public status through API Gateway REST v1. | Accepted |
 | [ADR-0005](0005-eventbridge-rule.md) | Poll the iCal feed with a scheduled EventBridge rule. | Accepted |
 | [ADR-0006](0006-typescript-cdk.md) | Define AWS infrastructure with TypeScript CDK. | Accepted |
+| [ADR-0007](0007-markdown-and-vite.md) | Author the documentation in Markdown and render it with React and Vite. | Accepted |
 
 ## Crosswalk from design v0.1
 

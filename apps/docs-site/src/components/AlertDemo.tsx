@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
-import type { Lang } from '../i18n/types';
+import { useEffect, useReducer } from 'react';
 import {
   BEATS,
   MAX_REPEATS,
@@ -70,22 +69,19 @@ const payloads: Record<Payload, string> = {
 }`,
 };
 
-export function AlertDemo({ lang }: { lang: Lang }) {
-  const L = labels[lang];
+export function AlertDemo() {
   const [s, dispatch] = useReducer(reducer, initial);
-  const labelsRef = useRef(L);
-  labelsRef.current = L;
 
   useEffect(() => {
     if (s.phase !== 'running' || s.paused) return;
     const id = setInterval(
-      () => dispatch({ type: 'tick', dt: 0.1 * s.speed, labels: labelsRef.current }),
+      () => dispatch({ type: 'tick', dt: 0.1 * s.speed, labels: L }),
       100,
     );
     return () => clearInterval(id);
   }, [s.phase, s.paused, s.speed]);
 
-  const fire = useCallback(() => dispatch({ type: 'fire', labels: labelsRef.current }), []);
+  const fire = () => dispatch({ type: 'fire', labels: L });
 
   const live = s.phase === 'running';
   const beatLabels = [...L.beats, L.repeatBeat];
@@ -271,7 +267,7 @@ export function AlertDemo({ lang }: { lang: Lang }) {
             <div className="grid gap-2">
               <button
                 type="button"
-                onClick={() => dispatch({ type: 'ack', labels: labelsRef.current })}
+                onClick={() => dispatch({ type: 'ack', labels: L })}
                 disabled={!live}
                 className="bg-banana px-3 py-3 font-mono text-[.6875rem] tracking-[.08em] text-ink uppercase disabled:opacity-40"
               >
@@ -279,7 +275,7 @@ export function AlertDemo({ lang }: { lang: Lang }) {
               </button>
               <button
                 type="button"
-                onClick={() => dispatch({ type: 'resolve', labels: labelsRef.current })}
+                onClick={() => dispatch({ type: 'resolve', labels: L })}
                 disabled={s.phase === 'idle' || s.phase === 'resolved'}
                 className="border border-line px-3 py-2 font-mono text-[.6875rem] tracking-[.08em] uppercase disabled:opacity-40"
               >
@@ -293,91 +289,46 @@ export function AlertDemo({ lang }: { lang: Lang }) {
   );
 }
 
-const labels: Record<Lang, Labels> = {
-  vi: {
-    banner: '/DEMO · MÔ PHỎNG, KHÔNG GỬI GÌ CẢ',
-    fire: 'Bắn alert',
-    reset: 'Đặt lại',
-    payload: 'Payload',
-    roster: 'Lịch trực',
-    pipeline: 'Pipeline',
-    pipelineNote: 'các chặng sáng dần theo thứ tự',
-    clockTitle: 'Đồng hồ escalation',
-    eventLog: 'Nhật ký',
-    phone: 'Telegram giả lập',
-    ack: 'Ack',
-    resolve: 'Resolve',
-    primary: 'primary',
-    secondary: 'secondary',
-    team: 'group chat cả team',
-    onCall: 'đang trực',
-    beats: ['Primary', 'Secondary', 'War room'],
-    repeatBeat: 'Mỗi 10m',
-    repeatNote: 'Lặp lại',
-    stages: [
-      { name: 'ingest λ', note: '202 · 41ms' },
-      { name: 'SQS FIFO', note: 'group=checkout' },
-      { name: 'processor λ', note: 'mô phỏng' },
-      { name: 'Telegram', note: 'đã gửi' },
-    ],
-    evAccepted: 'ingest → 202 accepted',
-    evQueued: 'SQS FIFO ← 1 message (group=checkout)',
-    evFlood: 'SQS FIFO ← 10 alert gộp còn 1 message (FR-1.6)',
-    evClosed: 'alert group đóng — không escalate',
-    evPrimary: 'Telegram DM → primary',
-    evSecondary: 'chưa ack 5 phút → secondary',
-    evWarRoom: 'chưa ack 10 phút → war room',
-    evAcked: 'ACK bởi primary — escalation dừng',
-    evResolved: 'resolved — alert group đóng',
-    evRepeat: (n) => `nhắc lại lần ${n} (tối đa ${MAX_REPEATS})`,
-    stateFiring: 'FIRING',
-    stateAcked: 'ACKED — đồng hồ đã dừng',
-    stateResolved: 'RESOLVED',
-    idle: 'chưa có gì — bấm Bắn alert',
-    alertTitle: 'CRITICAL · checkout',
-    alertBody: 'HighErrorRate — tỉ lệ lỗi 5xx vượt ngưỡng trên service checkout.',
-  },
-  en: {
-    banner: '/DEMO · SIMULATED, NOTHING IS SENT',
-    fire: 'Fire alert',
-    reset: 'Reset',
-    payload: 'Payload',
-    roster: 'Roster',
-    pipeline: 'Pipeline',
-    pipelineNote: 'stages light up in sequence',
-    clockTitle: 'Escalation clock',
-    eventLog: 'Event log',
-    phone: 'Mock Telegram',
-    ack: 'Ack',
-    resolve: 'Resolve',
-    primary: 'primary',
-    secondary: 'secondary',
-    team: 'team group chat',
-    onCall: 'on call',
-    beats: ['Primary', 'Secondary', 'War room'],
-    repeatBeat: 'Every 10m',
-    repeatNote: 'Repeat',
-    stages: [
-      { name: 'ingest λ', note: '202 · 41ms' },
-      { name: 'SQS FIFO', note: 'group=checkout' },
-      { name: 'processor λ', note: 'simulated' },
-      { name: 'Telegram', note: 'delivered' },
-    ],
-    evAccepted: 'ingest → 202 accepted',
-    evQueued: 'SQS FIFO ← 1 message (group=checkout)',
-    evFlood: 'SQS FIFO ← 10 alerts collapsed to 1 message (FR-1.6)',
-    evClosed: 'alert group closed — no escalation',
-    evPrimary: 'Telegram DM → primary',
-    evSecondary: 'no ack after 5m → secondary',
-    evWarRoom: 'no ack after 10m → war room',
-    evAcked: 'ACK by primary — escalation stopped',
-    evResolved: 'resolved — alert group closed',
-    evRepeat: (n) => `repeat ${n} of at most ${MAX_REPEATS}`,
-    stateFiring: 'FIRING',
-    stateAcked: 'ACKED — the clock stopped',
-    stateResolved: 'RESOLVED',
-    idle: 'nothing yet — press Fire alert',
-    alertTitle: 'CRITICAL · checkout',
-    alertBody: 'HighErrorRate — 5xx rate above threshold on the checkout service.',
-  },
+const L: Labels = {
+  banner: '/DEMO · SIMULATED, NOTHING IS SENT',
+  fire: 'Fire alert',
+  reset: 'Reset',
+  payload: 'Payload',
+  roster: 'Roster',
+  pipeline: 'Pipeline',
+  pipelineNote: 'stages light up in sequence',
+  clockTitle: 'Escalation clock',
+  eventLog: 'Event log',
+  phone: 'Mock Telegram',
+  ack: 'Ack',
+  resolve: 'Resolve',
+  primary: 'primary',
+  secondary: 'secondary',
+  team: 'team group chat',
+  onCall: 'on call',
+  beats: ['Primary', 'Secondary', 'War room'],
+  repeatBeat: 'Every 10m',
+  repeatNote: 'Repeat',
+  stages: [
+    { name: 'ingest λ', note: '202 · 41ms' },
+    { name: 'SQS FIFO', note: 'group=checkout' },
+    { name: 'processor λ', note: 'simulated' },
+    { name: 'Telegram', note: 'delivered' },
+  ],
+  evAccepted: 'ingest → 202 accepted',
+  evQueued: 'SQS FIFO ← 1 message (group=checkout)',
+  evFlood: 'SQS FIFO ← 10 alerts collapsed to 1 message (FR-1.6)',
+  evClosed: 'alert group closed — no escalation',
+  evPrimary: 'Telegram DM → primary',
+  evSecondary: 'no ack after 5m → secondary',
+  evWarRoom: 'no ack after 10m → war room',
+  evAcked: 'ACK by primary — escalation stopped',
+  evResolved: 'resolved — alert group closed',
+  evRepeat: (n) => `repeat ${n} of at most ${MAX_REPEATS}`,
+  stateFiring: 'FIRING',
+  stateAcked: 'ACKED — the clock stopped',
+  stateResolved: 'RESOLVED',
+  idle: 'nothing yet — press Fire alert',
+  alertTitle: 'CRITICAL · checkout',
+  alertBody: 'HighErrorRate — 5xx rate above threshold on the checkout service.',
 };

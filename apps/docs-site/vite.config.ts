@@ -1,14 +1,25 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// Single-page, unlike web/. GitHub Pages has no rewrite rule, so `npm run build`
-// copies index.html to 404.html and the router resolves deep links client-side.
-//
-// base is '/' because docs/public/CNAME points a custom domain at the site root.
-// Drop the custom domain and this must become '/BananaOnCall/'.
+const docsRoot = fileURLToPath(new URL('../../docs/', import.meta.url));
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'watch-markdown',
+      configureServer(server) {
+        // The glob also needs add/remove events outside the app root.
+        server.watcher.add(docsRoot);
+      },
+    },
+  ],
+  // The Pages custom domain serves the site at its root.
   base: '/',
-  build: { outDir: 'dist', emptyOutDir: true },
+  server: {
+    fs: { allow: ['.', docsRoot] },
+  },
 });

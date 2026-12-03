@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { DocSection } from '../i18n/types';
+interface DocSection {
+  id: string;
+  heading: string;
+}
 
 interface Props {
   readonly label: string;
   readonly sections: readonly DocSection[];
 }
 
-/**
- * On-page contents with scroll spy.
- *
- * The observer is re-created whenever the section list changes, which includes
- * a language switch — the ids are stable across languages, so the highlight
- * survives it.
- */
 export function Toc({ label, sections }: Props) {
   const [active, setActive] = useState<string>(sections[0]?.id ?? '');
 

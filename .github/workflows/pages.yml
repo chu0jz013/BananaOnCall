@@ -1,12 +1,12 @@
-# Builds docs/ and publishes it to GitHub Pages.
+# Builds apps/docs-site/ and publishes it to GitHub Pages.
 #
-# Nothing built is committed: docs/dist is gitignored and only ever exists in
-# the runner. docs/public/CNAME is copied into the artifact by Vite, so the
+# Nothing built is committed: apps/docs-site/dist is gitignored and only ever exists in
+# the runner. apps/docs-site/public/CNAME is copied into the artifact by Vite, so the
 # custom domain survives every deploy.
 #
 # Requires Settings -> Pages -> Source = "GitHub Actions". While it is set to
 # "Deploy from a branch", GitHub also runs its own legacy `pages-build-deployment`
-# job, which publishes the RAW docs/ folder — the unbuilt Vite entry, whose
+# job, which publishes the RAW apps/docs-site/ folder — the unbuilt Vite entry, whose
 # `<script src="/src/main.tsx">` a browser cannot execute, so the site renders
 # blank. That builder finishing after this workflow is what overwrote a good
 # deploy once already.
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: docs
+        working-directory: apps/docs-site
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: docs/package-lock.json
+          cache-dependency-path: apps/docs-site/package-lock.json
 
       - run: npm ci
 
@@ -68,7 +68,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/dist
+          path: apps/docs-site/dist
 
   deploy:
     needs: build

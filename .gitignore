@@ -9,18 +9,10 @@ cdk.out
 .DS_Store
 # Go build output
 dist/
-tools/mock-telegram/bin/
-
-# Frontend
-web/node_modules
-web/dist
-
-# Docs site (built by .github/workflows/pages.yml, never committed)
-docs/node_modules
-docs/dist
+backend/tools/mock-telegram/bin/
 
 # Incremental tsc state
 *.tsbuildinfo
 
 # esbuild output for the demo-engine test
-docs/src/demo/engine.built.mjs
+apps/docs-site/src/demo/engine.built.mjs

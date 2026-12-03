@@ -118,6 +118,17 @@ print(json.dumps(hits[int(sys.argv[2])]) if len(hits) > int(sys.argv[2]) else "n
 ' "$1" "$2"
 }
 
+# Press the first page for this incident, even when earlier runs left messages.
+press_incident() {
+  local idx
+  idx=$(messages | python3 -c '
+import json, sys
+messages = json.load(sys.stdin)["messages"]
+print(next((i for i, m in enumerate(messages) if sys.argv[1] in (m.get("text") or "")), -1))
+' "$2")
+  [[ "$idx" -ge 0 ]] && python3 "$HERE/press.py" "$1" "$idx" >/dev/null
+}
+
 # await_msgs <incident-id> <count> <seconds> -> seconds taken, or "no".
 await_msgs() {
   for i in $(seq 1 "$3"); do
@@ -215,11 +226,16 @@ else
   chat=$(field chat_id <<<"$first")
   text=$(field text <<<"$first")
 
-  # mai holds the current rotation in deploy/local/oncall.ics, and backend/tools/seed maps
-  # her to chat 100001. Anyone else means the schedule was not consulted.
-  [[ "$chat" == 100001 ]] \
-    && ok 'FR-4.4  it went to whoever the calendar says is on call (mai)' \
-    || bad 'FR-4.4  paged the wrong person' "chat $chat"
+  # The fixture alternates weekly, starting with mai on 2026-01-05 UTC.
+  expected_chat=$(python3 -c '
+from datetime import date
+import sys
+sent_day = date.fromisoformat(sys.argv[1][:10])  # The mock timestamps pages in UTC.
+week = (sent_day - date(2026, 1, 5)).days // 7
+print([100001, 100002][week % 2])' "$(field sent_at <<<"$first")")
+  [[ "$chat" == "$expected_chat" ]] \
+    && ok "FR-4.4  the primary page reached this week's on-call chat ($chat)" \
+    || bad 'FR-4.4  paged the wrong person' "got $chat, expected $expected_chat"
 
   missing=()
   for want in CRITICAL "$WEB_ALERT" '5xx rate above 2%' 'service   checkout'; do
@@ -276,8 +292,9 @@ else
 import json, sys
 from datetime import datetime
 a, b = (json.loads(x)["sent_at"] for x in (sys.argv[1], sys.argv[2]))
-f = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
-print(round((f(b) - f(a)).total_seconds()))' "$(msg_json "$ID" 0)" "$second")
+# Mock timestamps are UTC with up to nine fractional digits. Check whole seconds.
+start, end = (datetime.fromisoformat(stamp[:19]) for stamp in (a, b))
+print(int((end - start).total_seconds()))' "$(msg_json "$ID" 0)" "$second")
 
   # FR-3.4 quotes 5m ± 15s in prod; the seeded local policy waits 20s, and the
   # same tolerance applies — the point is that the ladder is on time, not fast.
@@ -296,7 +313,7 @@ fi
 
 part 'Ack stops it (FR-3.5, FR-5.5, FR-6.3)'
 
-python3 "$HERE/press.py" ack 0 >/dev/null 2>&1
+press_incident ack "$ID"
 sleep 3
 
 line="$(await_incident "$WEB_ALERT" acked 10)"
@@ -369,12 +386,7 @@ else
   ok "        a real Alertmanager drove the whole path to an incident ($AM_ID)"
   await_msgs "$AM_ID" 1 20 >/dev/null
   # Close it, so the next run does not start against a board full of history.
-  idx=$(messages | python3 -c '
-import json,sys
-d=json.load(sys.stdin)
-hits=[n for n,m in enumerate(d["messages"]) if sys.argv[1] in (m.get("text") or "")]
-print(hits[0] if hits else -1)' "$AM_ID")
-  [[ "$idx" -ge 0 ]] && python3 "$HERE/press.py" res "$idx" >/dev/null 2>&1
+  press_incident res "$AM_ID"
   [[ "$(await_incident "$AM_ALERT" resolved 10)" != no ]] \
     && ok '        and the Resolve button closed it' \
     || bad '        the Resolve button did not close it'

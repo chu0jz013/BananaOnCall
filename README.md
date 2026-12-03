@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/public/picture/logo-lockup-480.png" alt="BananaOnCall" width="220">
+  <img src="apps/docs-site/public/picture/logo-lockup-480.png" alt="BananaOnCall" width="220">
 </p>
 
 # BananaOnCall
@@ -9,9 +9,9 @@ Alertmanager, groups and deduplicates them, finds whoever is on call from Google
 Calendar, sends a Telegram message with an Ack button, and escalates
 (*leo thang*) when nobody answers.
 
-Documentation lives in [`docs/`](docs/) and is published to
+Documentation lives in [`apps/docs-site/`](apps/docs-site/) and is published to
 <https://oncall.quachuoitrenmay.com> — start there. The original design doc is kept
-verbatim at [`docs/public/design-doc-v0.1.html`](docs/public/design-doc-v0.1.html).
+verbatim at [`apps/docs-site/public/design-doc-v0.1.html`](apps/docs-site/public/design-doc-v0.1.html).
 
 ## Local development
 
@@ -44,7 +44,7 @@ and the original message rewrites itself to say who took it, the escalation
 execution goes `ABORTED`, and the incident turns up on the status board.
 
 The escalation waits are seconds rather than the design doc's five minutes:
-`tools/seed` writes the policy with `-wait 20` so the whole ladder is watchable.
+`backend/tools/seed` writes the policy with `-wait 20` so the whole ladder is watchable.
 `make seed SEED_ARGS='-wait 300'` gives the real timings.
 
 ### What is running
@@ -102,7 +102,7 @@ rather than debugging your own code.
 
 ## The status board
 
-`web/` is a Vite + React + TypeScript app deployed to S3 static website hosting.
+`apps/status-board/` is a Vite + React + TypeScript app deployed to S3 static website hosting.
 It implements FR-8.3 — public uptime, error budget and incident history, no
 login. `make web-dev` runs it with hot reload against the deployed local API.
 
@@ -140,15 +140,15 @@ is available as a table.
 ## Layout
 
 ```
-bin/, lib/          CDK app and constructs
-cmd/<fn>/           Lambda handlers (Go)
-internal/domain/    the core — never imports an AWS SDK (D10)
-internal/adapter/   one adapter per port
-web/                the status board (Vite + React + TS)
-tools/mock-telegram Telegram Bot API test double
-tools/seed/         plausible rollups and incidents, until S2 writes real ones
-fixtures/           the roster the ical container serves
-test/e2e/payloads/  Alertmanager bodies used by make smoke / make fire
+infra/cdk/bin/, infra/cdk/lib/          CDK app and constructs
+backend/cmd/<fn>/           Lambda handlers (Go)
+backend/internal/domain/    the core — never imports an AWS SDK (D10)
+backend/internal/adapter/   one adapter per port
+apps/status-board/                the status board (Vite + React + TS)
+backend/tools/mock-telegram Telegram Bot API test double
+backend/tools/seed/         plausible rollups and incidents, until S2 writes real ones
+deploy/local/           the roster the ical container serves
+tests/e2e/payloads/  Alertmanager bodies used by make smoke / make fire
 ```
 
 ## Tests
@@ -156,8 +156,8 @@ test/e2e/payloads/  Alertmanager bodies used by make smoke / make fire
 Four tiers, fastest first. The first two need nothing running.
 
 ```bash
-go test ./...   # domain core — pure functions, no AWS, no containers
-npm test        # CDK template assertions (builds the Go binaries first)
+go test -C backend ./...   # domain core — pure functions, no AWS, no containers
+npm --prefix infra/cdk test  # CDK template assertions (builds the Go binaries first)
 make e2e        # the real path, against the running stack
 make smoke      # one alert by hand, when you want to watch it
 ```

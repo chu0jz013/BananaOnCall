@@ -1,13 +1,13 @@
 # BananaOnCall — local development against LocalStack.
 #
 # The whole loop is offline: no AWS account, no paid LocalStack plan, no real
-# Telegram bot. See docs/ for the documentation site, and
-# docs/public/design-doc-v0.1.html for the design this implements.
+# Telegram bot. See apps/docs-site/ for the documentation and
+# apps/docs-site/public/design-doc-v0.1.html for the design this implements.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# Lambda handlers, one directory each under cmd/ and dist/.
+# Lambda handlers, one directory each under backend/cmd/ and dist/.
 FUNCS := ingest status processor notify callback schedule
 
 # LocalStack Community runs Lambdas as arm64 containers on this Apple Silicon
@@ -15,7 +15,7 @@ FUNCS := ingest status processor notify callback schedule
 GOOS   := linux
 GOARCH := arm64
 
-# Pinned by the `_custom_id_` tag in lib/constructs/api.ts.
+# Pinned by the `_custom_id_` tag in infra/cdk/lib/constructs/api.ts.
 API_ID  := bananalocal
 STAGE   := prod
 KEY     := 4f9c2d7ae1b845f0932c6de8a17b40c5e6f3819d2a4b7c05e8d9f1a3b6c47e20
@@ -23,14 +23,14 @@ EDGE    := http://localhost:4566
 API     := $(EDGE)/_aws/execute-api/$(API_ID)/$(STAGE)
 WEBHOOK := $(API)/v1/int/$(KEY)/alertmanager
 
-# Telegram side. SECRET is pinned in lib/config.ts; TG_WEBHOOK is the URL as the
+# Telegram side. SECRET is pinned in infra/cdk/lib/config.ts; TG_WEBHOOK is the URL as the
 # mock-telegram container reaches it, which is the compose name, not localhost.
 SECRET     := b0c8f3a15e7d429cab6f0e2d9137c845
 BOT_TOKEN  := 1234567:local-bot-token
 TG         := http://localhost:8081
 TG_WEBHOOK := http://localstack:4566/_aws/execute-api/$(API_ID)/$(STAGE)/v1/tg/$(SECRET)/webhook
 
-# Static site. The bucket name is fixed in lib/config.ts so this needs no lookup.
+# Static site. The bucket name is fixed in infra/cdk/lib/config.ts so this needs no lookup.
 SITE_BUCKET := bananaoncall-status-local
 SITE_URL    := http://$(SITE_BUCKET).s3-website.localhost.localstack.cloud:4566
 TABLE       := CdkStack-StateTable
@@ -45,45 +45,45 @@ help: ## Show this help
 ## ---------------------------------------------------------------- build
 
 .PHONY: build
-build: $(addprefix dist/,$(FUNCS)) tools/mock-telegram/bin/mock-telegram ## Cross-compile every Go binary
+build: $(addprefix dist/,$(FUNCS)) backend/tools/mock-telegram/bin/mock-telegram ## Cross-compile every Go binary
 
 .PHONY: $(addprefix dist/,$(FUNCS))
 $(addprefix dist/,$(FUNCS)): dist/%:
-	@echo "  build  cmd/$* -> $@/bootstrap"
+	@echo "  build  backend/cmd/$* -> $@/bootstrap"
 	@mkdir -p $@
 	@CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) \
-	  go build -trimpath -ldflags='-s -w' -o $@/bootstrap ./cmd/$*
+	  go build -C backend -trimpath -ldflags='-s -w' -o ../$@/bootstrap ./cmd/$*
 
-.PHONY: tools/mock-telegram/bin/mock-telegram
-tools/mock-telegram/bin/mock-telegram:
-	@echo "  build  tools/mock-telegram"
+.PHONY: backend/tools/mock-telegram/bin/mock-telegram
+backend/tools/mock-telegram/bin/mock-telegram:
+	@echo "  build  backend/tools/mock-telegram"
 	@mkdir -p $(dir $@)
 	@CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) \
-	  go build -trimpath -ldflags='-s -w' -o $@ ./tools/mock-telegram
+	  go build -C backend -trimpath -ldflags='-s -w' -o ../$@ ./tools/mock-telegram
 
 ## ---------------------------------------------------------------- frontend
 
 .PHONY: web-install
-web-install: web/node_modules ## Install frontend dependencies
+web-install: apps/status-board/node_modules ## Install frontend dependencies
 
-web/node_modules: web/package.json
-	cd web && npm install
+apps/status-board/node_modules: apps/status-board/package.json apps/status-board/package-lock.json
+	cd apps/status-board && npm ci
 	@touch $@
 
 .PHONY: web-build
 web-build: web-install ## Build the status board (VITE_API_BASE baked in)
-	cd web && VITE_API_BASE=$(API) npm run build
+	cd apps/status-board && VITE_API_BASE=$(API) npm run build
 
 .PHONY: web-deploy
 web-deploy: web-build ## Sync the built site to the S3 bucket
-	@$(LOCAL) aws s3 sync web/dist s3://$(SITE_BUCKET)/ --delete
+	@$(LOCAL) aws s3 sync apps/status-board/dist s3://$(SITE_BUCKET)/ --delete
 	@echo
 	@echo "  status board  $(SITE_URL)"
 	@echo "  console       $(SITE_URL)/console/"
 
 .PHONY: web-dev
 web-dev: ## Run the frontend against the deployed local API, with hot reload
-	cd web && VITE_API_BASE=$(API) npm run dev
+	cd apps/status-board && VITE_API_BASE=$(API) npm run dev
 
 ## ---------------------------------------------------------------- stack
 
@@ -95,13 +95,17 @@ up: build ## Start LocalStack, mock-telegram, ical and Alertmanager
 down: ## Stop everything and drop the volume
 	docker compose down -v
 
+infra/cdk/node_modules: infra/cdk/package.json infra/cdk/package-lock.json
+	cd infra/cdk && npm ci
+	@touch $@
+
 .PHONY: bootstrap
-bootstrap: ## CDK-bootstrap the LocalStack account (idempotent)
-	$(LOCAL) npx cdklocal bootstrap
+bootstrap: infra/cdk/node_modules ## CDK-bootstrap the LocalStack account (idempotent)
+	cd infra/cdk && $(LOCAL) npx cdklocal bootstrap
 
 .PHONY: deploy
-deploy: build ## Deploy the stack into LocalStack
-	$(LOCAL) npx cdklocal deploy --require-approval never -c env=local
+deploy: build infra/cdk/node_modules ## Deploy the stack into LocalStack
+	cd infra/cdk && $(LOCAL) npx cdklocal deploy --require-approval never -c env=local
 	@$(MAKE) --no-print-directory ensure-stage
 
 # A LocalStack quirk, not something the design calls for.
@@ -124,7 +128,7 @@ ensure-stage:
 seed: ## Fill the table with policy, contacts, rollups and history (SEED_ARGS='-wait 300')
 	@$(LOCAL) TABLE_NAME=$$($(LOCAL) aws dynamodb list-tables \
 	  --query 'TableNames[?starts_with(@, `$(TABLE)`)] | [0]' --output text) \
-	  go run ./tools/seed $(SEED_ARGS)
+	  go run -C backend ./tools/seed $(SEED_ARGS)
 
 # Point the mock at our callback route, the same call the real bot makes once.
 # Without it a button press has nowhere to go and __press answers 409.
@@ -146,29 +150,29 @@ sync-schedule: ## Materialize the on-call rota now, without waiting for the time
 all: up bootstrap deploy seed link sync-schedule web-deploy ## Everything, from nothing to a browsable board
 
 .PHONY: destroy
-destroy: ## Remove the stack from LocalStack
-	$(LOCAL) npx cdklocal destroy --force -c env=local
+destroy: infra/cdk/node_modules ## Remove the stack from LocalStack
+	cd infra/cdk && $(LOCAL) npx cdklocal destroy --force -c env=local
 
 .PHONY: synth
-synth: ## Print the synthesized template
-	npx cdk synth -c env=local
+synth: build infra/cdk/node_modules ## Print the synthesized template
+	cd infra/cdk && npx cdk synth -c env=local
 
 ## ---------------------------------------------------------------- checks
 
 .PHONY: test
-test: ## Unit tests: Go domain core plus CDK template assertions
-	go test ./...
-	npm test
+test: infra/cdk/node_modules ## Unit tests: Go domain core plus CDK template assertions
+	go test -C backend ./...
+	cd infra/cdk && npm test
 
 .PHONY: e2e
 e2e: ## End-to-end checks against the running local stack
-	@./test/e2e/run.sh
+	@./tests/e2e/run.sh
 
 .PHONY: smoke
 smoke: ## Post one alert through the real path and show what ingest returned
 	@curl -sS -X POST '$(WEBHOOK)' \
 	  -H 'content-type: application/json' \
-	  --data-binary @test/e2e/payloads/firing.json | tee /dev/stderr | grep -q '"accepted"'
+	  --data-binary @tests/e2e/payloads/firing.json | tee /dev/stderr | grep -q '"accepted"'
 	@echo
 	@echo "  queued. drain it with: make queue"
 
@@ -190,7 +194,7 @@ logs: ## Tail a Lambda log group: make logs F=Processor (default Ingest)
 fire: ## Make the real Alertmanager fire an alert at us
 	@curl -sS -X POST http://localhost:9093/api/v2/alerts \
 	  -H 'content-type: application/json' \
-	  --data-binary @test/e2e/payloads/amtool-alert.json
+	  --data-binary @tests/e2e/payloads/amtool-alert.json
 	@echo "  posted to Alertmanager; it batches for group_wait (5s)"
 
 .PHONY: status
@@ -210,7 +214,7 @@ sfn: ## Show escalation executions and their state
 
 .PHONY: ack
 ack: ## Press Ack on the newest mock-telegram message
-	@python3 test/e2e/press.py ack
+	@python3 tests/e2e/press.py ack
 
 .PHONY: messages
 messages: ## Show what mock-telegram has received

@@ -1,31 +1,13 @@
-# Builds apps/docs-site/ and publishes it to GitHub Pages.
-#
-# Nothing built is committed: apps/docs-site/dist is gitignored and only ever exists in
-# the runner. apps/docs-site/public/CNAME is copied into the artifact by Vite, so the
-# custom domain survives every deploy.
-#
-# Requires Settings -> Pages -> Source = "GitHub Actions". While it is set to
-# "Deploy from a branch", GitHub also runs its own legacy `pages-build-deployment`
-# job, which publishes the RAW apps/docs-site/ folder — the unbuilt Vite entry, whose
-# `<script src="/src/main.tsx">` a browser cannot execute, so the site renders
-# blank. That builder finishing after this workflow is what overwrote a good
-# deploy once already.
 name: Pages
 
 on:
+  pull_request:
   push:
     branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# Never let two deploys race; let a running one finish rather than cancelling it.
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -35,44 +17,38 @@ jobs:
         working-directory: apps/docs-site
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/docs-site/package-lock.json
-
       - run: npm ci
-
-      # The demo's escalation engine is real logic; a broken one must not ship.
       - run: npm test
-
-      # Type-checks, builds, and copies index.html to 404.html so GitHub Pages
-      # can answer a deep link with something the router can resolve.
       - run: npm run build
-
-      # Fail loudly here rather than shipping a blank page: these three are
-      # exactly what was missing the day the legacy builder won the race.
-      - name: Verify the build output
+      - name: Verify the Pages artifact
         run: |
           set -eu
-          for f in index.html 404.html CNAME design-doc-v0.1.html; do
-            test -s "dist/$f" || { echo "::error::dist/$f is missing or empty"; exit 1; }
+          for file in index.html 404.html CNAME design-doc-v0.1.html decisions/index.html demo/index.html; do
+            test -s "dist/$file"
           done
-          ls dist/assets/*.js >/dev/null 2>&1 || { echo "::error::no JS bundle in dist/assets"; exit 1; }
-          if grep -q 'src/main.tsx' dist/index.html; then
-            echo "::error::dist/index.html is the unbuilt Vite entry, not the built one"
-            exit 1
-          fi
-          echo "dist/ looks right:"; ls -R dist
-
+          test "$(cat dist/CNAME)" = "oncall.quachuoitrenmay.com"
+          ls dist/assets/*.js >/dev/null
+          ! grep -q 'src/main.tsx' dist/index.html
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: apps/docs-site/dist
 
   deploy:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

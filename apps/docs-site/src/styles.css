@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Tokens are the same values web/src/styles.css and the archived design doc use,
- * so the docs, the status board and the original proposal read as one product.
+ * The docs and status board share a palette.
  *
  * Two layers on purpose:
  *   @theme        the brand constants — these never change with the theme
@@ -98,17 +97,34 @@ summary:focus-visible {
   border-radius: 2px;
 }
 
-@keyframes boc-sweep { from { width: 0 } to { width: 100% } }
-@keyframes boc-pop { from { opacity: 0; transform: scale(.4) } to { opacity: 1; transform: scale(1) } }
-
-.sweep { animation: boc-sweep 2.2s cubic-bezier(.22, 1, .36, 1) forwards; }
-.beat { opacity: 0; animation: boc-pop .35s ease forwards; }
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
-  .sweep, .beat {
-    animation: none !important;
-    opacity: 1 !important;
-    width: 100%;
-  }
 }
+
+.markdown { line-height: 1.65; overflow-wrap: anywhere; }
+.markdown > * + * { margin-top: 1rem; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.markdown h1 { font-size: clamp(2.3rem, 4vw, 3.5rem); letter-spacing: -.03em; }
+.markdown.overview h1 { font-size: clamp(2.8rem, 5vw, 4.4rem); }
+.markdown h1 + p, .markdown.overview > header + p { color: var(--text-mute); font-size: 1.1rem; }
+.markdown h2 { margin-top: 2.4rem; border-bottom: 1px solid var(--line); padding-bottom: .5rem; font-size: 1.65rem; }
+.markdown h3 { margin-top: 1.6rem; font-size: 1.25rem; }
+.markdown a { text-decoration: underline; text-underline-offset: 3px; }
+.markdown a:hover { text-decoration-color: var(--color-banana); }
+.markdown ul, .markdown ol { padding-left: 1.6rem; }
+.markdown ul { list-style: disc; }
+.markdown ol { list-style: decimal; }
+.markdown li + li { margin-top: .35rem; }
+.markdown code { background: var(--surface); font-size: .88em; font-family: var(--font-mono); }
+.markdown pre, .markdown blockquote { padding: 1rem; background: var(--surface); }
+.markdown pre { overflow-x: auto; border: 1px solid var(--line); }
+.markdown blockquote { border-left: 3px solid var(--color-banana); }
+.table-scroll { overflow-x: auto; }
+.markdown table { width: 100%; font-size: .93rem; }
+.markdown th, .markdown td { text-align: left; vertical-align: top; border: 1px solid var(--line); padding: .5rem .75rem; }
+.markdown th { background: var(--surface); }

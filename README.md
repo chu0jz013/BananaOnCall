@@ -22,9 +22,9 @@ Open the [local Telegram inbox](http://localhost:8081), press **Ack**, and run `
 | [backend](backend/) | Go Lambda handlers, domain logic, adapters and local development tools |
 | [infra/cdk](infra/cdk/) | AWS CDK stack, constructs and template tests |
 | [apps/status-board](apps/status-board/) | Public status board served from S3 |
-| [apps/docs-site](apps/docs-site/) | Hosted documentation site and interactive demo |
+| [apps/docs-site](apps/docs-site/) | React reader for the Markdown documentation and the interactive demo |
 | [deploy/local](deploy/local/) | Alertmanager configuration and calendar fixture |
 | [tests/e2e](tests/e2e/) | LocalStack end-to-end checks |
 | [docs](docs/README.md) | Guides, architecture, reference, decision records and archived design |
 
-For the rationale behind a design choice, see the [architecture decision records](docs/adr/README.md). BananaOnCall is licensed under [Apache 2.0](LICENSE).
+To contribute, start with the [contributor guide](CONTRIBUTING.md). For the rationale behind a design choice, see the [architecture decision records](docs/adr/README.md). BananaOnCall is licensed under [Apache 2.0](LICENSE).

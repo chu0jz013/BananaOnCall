@@ -1,15 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Sidebar } from './Sidebar';
-import { LangToggle } from './LangToggle';
 import { ThemeToggle } from './ThemeToggle';
-import { useLang } from '../i18n/lang';
-import { ui } from '../i18n/ui';
 import { FEEDBACK_URL } from '../links';
 
-export function Layout({ children, hero }: { children: ReactNode; hero?: ReactNode }) {
-  const { lang } = useLang();
-  const t = ui[lang];
+export function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -25,16 +20,14 @@ export function Layout({ children, hero }: { children: ReactNode; hero?: ReactNo
               Banana<span className="text-banana">OnCall</span>
             </span>
           </Link>
-          <span className="eyebrow hidden text-soft md:block">{t.tagline}</span>
 
           <div className="ml-auto flex items-center gap-2">
-            <LangToggle label={t.language} />
-            <ThemeToggle toLight={t.toLight} toDark={t.toDark} />
+            <ThemeToggle toLight="Switch to light" toDark="Switch to dark" />
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
-              aria-label={open ? t.closeMenu : t.menu}
+              aria-label={open ? 'Close contents' : 'Open contents'}
               className="border border-line px-2 py-1 font-mono text-xs text-soft lg:hidden"
             >
               ☰
@@ -48,8 +41,6 @@ export function Layout({ children, hero }: { children: ReactNode; hero?: ReactNo
           </div>
         )}
       </header>
-
-      {hero}
 
       <div className="mx-auto flex max-w-[1400px] gap-12 px-6 lg:px-10">
         <div className="hidden w-56 shrink-0 py-14 lg:block">
@@ -74,14 +65,13 @@ export function Layout({ children, hero }: { children: ReactNode; hero?: ReactNo
             />
             BananaOnCall
           </span>
-          <span className="font-mono text-xs text-soft">{t.editedFrom}</span>
           <a
             href={FEEDBACK_URL}
             target="_blank"
             rel="noreferrer"
             className="font-mono text-xs text-soft underline decoration-banana decoration-2 underline-offset-4 transition-colors hover:text-text"
           >
-            {t.feedback} ↗
+            Feedback ↗
           </a>
           <span className="ml-auto font-mono text-xs text-soft">Apache-2.0</span>
         </div>
